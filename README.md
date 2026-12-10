@@ -84,7 +84,7 @@ npm run build              # production build into .cloudflare/output
    npm run db:migrate
    ```
 
-3. Create a production secrets file (never commit it):
+3. For a fresh deployment, create a production secrets file (never commit it):
 
    ```sh
    SHIPPO_TOKEN=shippo_live_...
@@ -97,6 +97,10 @@ npm run build              # production build into .cloudflare/output
    ```sh
    npx cf deploy --secrets-file .prod.vars
    ```
+
+   Secrets already set on the Worker are preserved by `cf deploy`. Never leave a
+   secret blank in `.prod.vars`; omit the line instead so an existing value is not
+   overwritten with an empty string.
 
    R2, KV, and the `shipp-emails` queue are provisioned automatically by the
    bindings in `cloudflare.config.ts`.
