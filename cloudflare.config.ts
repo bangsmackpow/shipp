@@ -20,7 +20,10 @@ export default defineConfig((ctx) => ({
         process.env.SHIPP_EMAIL_FROM ??
           'Shipp <shipp@shipping.builtnetworks.com>',
       ),
-      MAIL_MODE: bindings.text(process.env.SHIPP_MAIL_MODE ?? 'log'),
+      MAIL_MODE: bindings.text(
+        process.env.SHIPP_MAIL_MODE ??
+          (ctx.mode === 'production' ? 'send' : 'log'),
+      ),
       TIMEZONE: bindings.text('America/Chicago'),
 
       DB: bindings.d1({

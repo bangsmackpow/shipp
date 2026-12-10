@@ -122,9 +122,10 @@ deploy.
    R2, KV, and the `shipp-emails` queue are provisioned automatically by the
    bindings in `cloudflare.config.ts`.
 
-4. Set `MAIL_MODE=send` in `cloudflare.config.ts` once the sending domain is
-   onboarded to Cloudflare Email Sending. Until then the default `log` mode keeps
-   notifications in the outbox and prints them.
+4. Production builds use `MAIL_MODE=send`; local development uses `log`. Override
+   either with `SHIPP_MAIL_MODE=log|send`. Email Sending requires
+   `shipping.builtnetworks.com` (or the domain in `EMAIL_FROM`) to be onboarded
+   and its DNS records to be healthy.
 
 5. Point the Shippo webhook at:
 
