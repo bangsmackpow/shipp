@@ -54,9 +54,8 @@ to `.dev.vars` to use live rates.
 ### Local database
 
 Local data lives in `.cloudflare/state` next to `cloudflare.config.ts`. The D1
-binding uses the placeholder ID `f0e1d2c3-b4a5-4678-9abc-def012345678` locally so
-that `cf d1 migrations apply --local` has a stable identifier. That ID is never
-used in production.
+binding points at the production database ID, but `cf dev` simulates that database
+locally, so local development never reads or writes the remote data.
 
 Useful commands:
 
@@ -68,16 +67,12 @@ npm run build              # production build into .cloudflare/output
 
 ## Deploying
 
-1. Sign in and create the database:
+1. Sign in. The existing deployment uses the `shipp-db` database already referenced
+   in `cloudflare.config.ts`. For a different database, create one and set its ID:
 
    ```sh
    npx cf auth login
-   npx cf d1 create shipp-db
-   ```
-
-   Copy the returned database ID. Export it for config evaluation:
-
-   ```sh
+   npx cf d1 create --name shipp-db
    export SHIPP_D1_ID=<database-id>
    export SHIPP_APP_URL=https://shipp.example.com
    export SHIPP_EMAIL_FROM="Shipp <ship@example.com>"

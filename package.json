@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "deploy": "cf deploy",
     "cf-typegen": "cf workers types",
-    "db:migrate:local": "cf d1 migrations apply f0e1d2c3-b4a5-4678-9abc-def012345678 --local --dir src/db/migrations",
+    "db:migrate:local": "cf d1 migrations apply 76725ba9-f7de-45c1-8a02-f723a2767313 --local --dir src/db/migrations",
     "db:migrate": "cf d1 migrations apply \"$SHIPP_D1_ID\" --dir src/db/migrations",
     "typecheck": "cf workers types && tsc --noEmit",
     "test": "vitest run"
