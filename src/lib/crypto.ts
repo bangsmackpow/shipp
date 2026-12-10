@@ -36,7 +36,8 @@ export async function hashToken(value: string) {
   return sha256Hex(`${pepper}:${value}`)
 }
 
-export async function hashPassword(password: string, iterations = 210000) {
+// Cloudflare Workers rejects PBKDF2 iteration counts above 100,000.
+export async function hashPassword(password: string, iterations = 100000) {
   const salt = crypto.getRandomValues(new Uint8Array(16))
   const key = await crypto.subtle.importKey(
     'raw',
