@@ -67,6 +67,23 @@ npm run build              # production build into .cloudflare/output
 
 ## Deploying
 
+### Continuous deployment
+
+This repository is connected to Cloudflare Workers Builds. Pushing to `main`
+builds and deploys the Worker automatically.
+
+Because the project uses the Cloudflare Vite plugin v2, the build settings must
+use the `cf` CLI, not Wrangler:
+
+- Build command: `npm run build`
+- Deploy command: `npx cf deploy --prebuilt --mode production`
+
+(`npx wrangler deploy` cannot deploy a Vite plugin v2 Build Output.)
+
+Worker secrets are managed in Cloudflare and are preserved across builds. The
+manual steps below are only needed for a fresh environment or an emergency
+deploy.
+
 1. Sign in. The existing deployment uses the `shipp-db` database already referenced
    in `cloudflare.config.ts`. For a different database, create one and set its ID:
 
