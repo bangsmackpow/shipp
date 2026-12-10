@@ -331,7 +331,7 @@ function NewShipmentPage() {
           rate: {
             id: selectedRate.id,
             carrier: selectedRate.carrier,
-            service: selectedRate.service,
+            service: selectedRate.service || 'Shipping',
             amountCents: selectedRate.amountCents,
             currency: selectedRate.currency,
             estimatedDays: selectedRate.estimatedDays ?? null,

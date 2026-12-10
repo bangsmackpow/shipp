@@ -174,7 +174,14 @@ export async function createShipmentQuote(input: {
       amount: string
       currency: string
       provider: string
-      servicelevel_name: string
+      servicelevel?:
+        | string
+        | {
+            name?: string
+            token?: string
+          }
+        | null
+      servicelevel_name?: string
       estimated_days: number | null
       duration_terms: string | null
     }>
@@ -182,15 +189,23 @@ export async function createShipmentQuote(input: {
   }>('/shipments', { method: 'POST', body: JSON.stringify(body) })
 
   const rates = (data.rates ?? [])
-    .map((rate) => ({
-      id: rate.object_id,
-      carrier: rate.provider,
-      service: rate.servicelevel_name,
-      amountCents: Math.round(Number(rate.amount) * 100),
-      currency: rate.currency,
-      estimatedDays: rate.estimated_days ?? null,
-      durationTerms: rate.duration_terms ?? null,
-    }))
+    .map((rate) => {
+      const service =
+        rate.servicelevel_name ??
+        (typeof rate.servicelevel === 'string'
+          ? rate.servicelevel
+          : rate.servicelevel?.name ?? rate.servicelevel?.token) ??
+        'Shipping'
+      return {
+        id: rate.object_id,
+        carrier: rate.provider,
+        service,
+        amountCents: Math.round(Number(rate.amount) * 100),
+        currency: rate.currency,
+        estimatedDays: rate.estimated_days ?? null,
+        durationTerms: rate.duration_terms ?? null,
+      }
+    })
     .filter((rate) =>
       input.enabledCarriers.includes(rate.carrier.toUpperCase()),
     )
