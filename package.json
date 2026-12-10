@@ -1,0 +1,44 @@
+{
+  "name": "shipp",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "scripts": {
+    "dev": "cf dev",
+    "build": "vite build",
+    "preview": "vite preview",
+    "deploy": "cf deploy",
+    "cf-typegen": "cf workers types",
+    "db:migrate:local": "cf d1 migrations apply f0e1d2c3-b4a5-4678-9abc-def012345678 --local --dir src/db/migrations",
+    "db:migrate": "cf d1 migrations apply \"$SHIPP_D1_ID\" --dir src/db/migrations",
+    "typecheck": "cf workers types && tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@tanstack/react-router": "^1.171.0",
+    "@tanstack/react-start": "^1.170.1",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "lucide-react": "^0.545.0",
+    "papaparse": "^5.5.3",
+    "pdf-lib": "^1.17.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwind-merge": "^3.3.1",
+    "zod": "^4.1.12"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.0.2",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^24.7.0",
+    "@types/papaparse": "^5.3.16",
+    "@types/react": "^19.2.2",
+    "@types/react-dom": "^19.2.2",
+    "@vitejs/plugin-react": "^5.0.4",
+    "cf": "^1.0.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  }
+}

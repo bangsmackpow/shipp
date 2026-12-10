@@ -1,0 +1,48 @@
+import { bindings, defineConfig, triggers } from 'cf/config'
+import * as entrypoint from './src/server.ts' with { type: 'cf-worker' }
+
+export default defineConfig({
+  worker: {
+    name: 'shipp',
+    compatibilityDate: '2026-12-10',
+    compatibilityFlags: ['nodejs_compat'],
+    observability: { enabled: true },
+    entrypoint,
+    env: {
+      APP_NAME: bindings.text('Shipp'),
+      APP_URL: bindings.text(
+        process.env.SHIPP_APP_URL ?? 'http://localhost:3000',
+      ),
+      EMAIL_FROM: bindings.text(
+        process.env.SHIPP_EMAIL_FROM ?? 'Shipp <ship@example.com>',
+      ),
+      MAIL_MODE: bindings.text(process.env.SHIPP_MAIL_MODE ?? 'log'),
+      TIMEZONE: bindings.text('America/Chicago'),
+
+      DB: bindings.d1({
+        id:
+          process.env.SHIPP_D1_ID ??
+          'f0e1d2c3-b4a5-4678-9abc-def012345678',
+        name: 'shipp-db',
+      }),
+      LABELS: bindings.r2({ name: 'shipp-labels' }),
+      CACHE: bindings.kv(),
+      EMAIL_QUEUE: bindings.queue({ name: 'shipp-emails' }),
+      EMAIL: bindings.sendEmail({}),
+
+      SHIPPO_TOKEN: bindings.secret(),
+      SESSION_PEPPER: bindings.secret(),
+      WEBHOOK_SECRET: bindings.secret(),
+    },
+    triggers: [
+      triggers.queue({
+        name: 'shipp-emails',
+        maxBatchSize: 10,
+        maxBatchTimeout: 5,
+        maxRetries: 5,
+      }),
+      triggers.scheduled({ schedule: '*/15 * * * *' }),
+      triggers.scheduled({ schedule: '0 4 * * *' }),
+    ],
+  },
+})
