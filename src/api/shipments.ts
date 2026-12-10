@@ -577,6 +577,25 @@ export const buyShipment = createServerFn({ method: 'POST' })
   },
 )
 
+export const deleteDrafts = createServerFn({ method: 'POST' })
+  .validator(z.object({ ids: z.array(z.string().min(1)).min(1).max(100) }))
+  .handler(async ({ data }) => {
+    const user = await requireUser()
+    const placeholders = data.ids.map(() => '?').join(',')
+    const drafts = await all<{ id: string }>(
+      `SELECT id FROM shipments
+        WHERE id IN (${placeholders}) AND status = 'draft'`,
+      ...data.ids,
+    )
+    if (!drafts.length) throw new Error('No drafts were selected.')
+    for (const draft of drafts) {
+      await run(`DELETE FROM shipments WHERE id = ? AND status = 'draft'`, draft.id)
+      await audit(user.id, 'shipment.draft_deleted', 'shipment', draft.id)
+    }
+    return { deleted: drafts.length }
+  },
+)
+
 export const createReturn = createServerFn({ method: 'POST' })
   .validator(z.object({ shipmentId: z.string().min(1) }))
   .handler(async ({ data }) => {

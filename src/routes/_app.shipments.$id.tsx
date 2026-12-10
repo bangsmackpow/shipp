@@ -14,6 +14,7 @@ import {
 import {
   addNote,
   createReturn,
+  deleteDrafts,
   getShipment,
   resendNotification,
   voidShipment,
@@ -74,6 +75,7 @@ function ShipmentDetailPage() {
   const [voiding, setVoiding] = React.useState(false)
   const [voidOpen, setVoidOpen] = React.useState(false)
   const [creatingReturn, setCreatingReturn] = React.useState(false)
+  const [deletingDraft, setDeletingDraft] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
   const [notice, setNotice] = React.useState<string | null>(null)
   const [copied, setCopied] = React.useState(false)
@@ -145,6 +147,20 @@ function ShipmentDetailPage() {
     }
   }
 
+  async function removeDraft() {
+    if (!window.confirm('Delete this draft? This cannot be undone.')) return
+    setDeletingDraft(true)
+    setError(null)
+    try {
+      await deleteDrafts({ data: { ids: [shipment.id] } })
+      await router.navigate({ to: '/shipments' })
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not delete the draft.')
+    } finally {
+      setDeletingDraft(false)
+    }
+  }
+
   async function copyTracking() {
     try {
       await navigator.clipboard.writeText(publicUrl)
@@ -181,6 +197,16 @@ function ShipmentDetailPage() {
         }
         actions={
           <>
+            {shipment.status === 'draft' ? (
+              <Button
+                variant="danger"
+                onClick={removeDraft}
+                loading={deletingDraft}
+              >
+                <Trash2 className="size-4" />
+                Delete draft
+              </Button>
+            ) : null}
             {shipment.status === 'draft' && shipment.is_return === 0 ? (
               <Link
                 to="/ship/new"

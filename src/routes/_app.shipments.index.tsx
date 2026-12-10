@@ -1,7 +1,12 @@
 import * as React from 'react'
 import { createFileRoute, Link, useRouter } from '@tanstack/react-router'
-import { ArrowRight, Printer, Search, Waypoints } from 'lucide-react'
-import { batchPrint, listShipments, type ShipmentListRow } from '~/api/shipments'
+import { ArrowRight, Printer, Search, Trash2, Waypoints } from 'lucide-react'
+import {
+  batchPrint,
+  deleteDrafts,
+  listShipments,
+  type ShipmentListRow,
+} from '~/api/shipments'
 import { StatusBadge } from '~/components/shipment-bits'
 import {
   Alert,
@@ -39,7 +44,9 @@ function ShipmentsPage() {
   const [status, setStatus] = React.useState('')
   const [selected, setSelected] = React.useState<Array<string>>([])
   const [printing, setPrinting] = React.useState(false)
+  const [deleting, setDeleting] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
+  const [notice, setNotice] = React.useState<string | null>(null)
 
   const filtered = React.useMemo(() => {
     const needle = query.trim().toLowerCase()
@@ -60,8 +67,21 @@ function ShipmentsPage() {
     })
   }, [shipments, query, status])
 
-  const printable = filtered.filter((shipment) => shipment.has_label === 1)
-  const allSelected = printable.length > 0 && selected.length === printable.length
+  const selectable = filtered.filter(
+    (shipment) => shipment.has_label === 1 || shipment.status === 'draft',
+  )
+  const allSelected =
+    selectable.length > 0 &&
+    selectable.every((shipment) => selected.includes(shipment.id))
+  const selectedRows = shipments.filter((shipment) =>
+    selected.includes(shipment.id),
+  )
+  const selectedPrintable = selectedRows.filter(
+    (shipment) => shipment.has_label === 1,
+  )
+  const selectedDrafts = selectedRows.filter(
+    (shipment) => shipment.status === 'draft',
+  )
 
   function toggle(id: string) {
     setSelected((current) =>
@@ -72,23 +92,69 @@ function ShipmentsPage() {
   }
 
   function toggleAll() {
-    setSelected(allSelected ? [] : printable.map((shipment) => shipment.id))
+    setSelected(
+      allSelected ? [] : selectable.map((shipment) => shipment.id),
+    )
   }
 
   async function print() {
-    if (!selected.length) return
+    if (!selectedPrintable.length) return
     setError(null)
+    setNotice(null)
     setPrinting(true)
     try {
       const result = await batchPrint({
-        data: { ids: selected, format: 'pdf_letter' },
+        data: {
+          ids: selectedPrintable.map((shipment) => shipment.id),
+          format: 'pdf_letter',
+        },
       })
       window.open(result.url, '_blank', 'noopener')
-      setSelected([])
+      setSelected((current) =>
+        current.filter(
+          (id) => !selectedPrintable.some((shipment) => shipment.id === id),
+        ),
+      )
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not build the batch.')
     } finally {
       setPrinting(false)
+    }
+  }
+
+  async function removeDrafts() {
+    if (!selectedDrafts.length) return
+    if (
+      !window.confirm(
+        `Delete ${selectedDrafts.length} draft${
+          selectedDrafts.length === 1 ? '' : 's'
+        }? This cannot be undone.`,
+      )
+    ) {
+      return
+    }
+    setError(null)
+    setNotice(null)
+    setDeleting(true)
+    try {
+      const result = await deleteDrafts({
+        data: { ids: selectedDrafts.map((shipment) => shipment.id) },
+      })
+      setSelected((current) =>
+        current.filter(
+          (id) => !selectedDrafts.some((shipment) => shipment.id === id),
+        ),
+      )
+      setNotice(
+        `Deleted ${result.deleted} draft${result.deleted === 1 ? '' : 's'}.`,
+      )
+      await router.invalidate()
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : 'Could not delete the drafts.',
+      )
+    } finally {
+      setDeleting(false)
     }
   }
 
@@ -116,6 +182,11 @@ function ShipmentsPage() {
       {error ? (
         <Alert tone="error" className="mb-5">
           {error}
+        </Alert>
+      ) : null}
+      {notice ? (
+        <Alert tone="success" className="mb-5">
+          {notice}
         </Alert>
       ) : null}
 
@@ -152,10 +223,20 @@ function ShipmentsPage() {
               size="sm"
               onClick={print}
               loading={printing}
-              disabled={!selected.length}
+              disabled={!selectedPrintable.length}
             >
               <Printer className="size-3.5" />
               Batch print
+            </Button>
+            <Button
+              variant="danger"
+              size="sm"
+              onClick={removeDrafts}
+              loading={deleting}
+              disabled={!selectedDrafts.length}
+            >
+              <Trash2 className="size-3.5" />
+              Delete drafts
             </Button>
           </div>
         </div>
@@ -185,8 +266,14 @@ function ShipmentsPage() {
                       type="checkbox"
                       checked={allSelected}
                       onChange={toggleAll}
-                      className="size-3.5 rounded border-slate-300 accent-teal-700"
-                      aria-label="Select all printable"
+                      disabled={!selectable.length}
+                      className="size-3.5 rounded border-slate-300 accent-teal-700 disabled:cursor-not-allowed disabled:opacity-40"
+                      aria-label="Select all drafts and printable labels"
+                      title={
+                        selectable.length
+                          ? 'Select all drafts and printable labels'
+                          : 'No drafts or printable labels'
+                      }
                     />
                   </th>
                   <th className="px-2 py-2.5 font-medium">Recipient</th>
@@ -238,7 +325,7 @@ function ShipmentRow({
       onClick={onOpen}
     >
       <td className="px-4 py-3.5" onClick={(event) => event.stopPropagation()}>
-        {shipment.has_label ? (
+        {shipment.has_label === 1 || shipment.status === 'draft' ? (
           <input
             type="checkbox"
             checked={checked}
