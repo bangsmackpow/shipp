@@ -2,6 +2,7 @@ import * as React from 'react'
 import { createFileRoute, Link, useRouter } from '@tanstack/react-router'
 import {
   ArrowLeft,
+  ArrowRight,
   Copy,
   Download,
   ExternalLink,
@@ -27,6 +28,7 @@ import {
   PageHeader,
   Select,
   Textarea,
+  buttonVariants,
 } from '~/components/ui'
 import { formatDate, money, relativeTime } from '~/lib/utils'
 
@@ -179,6 +181,16 @@ function ShipmentDetailPage() {
         }
         actions={
           <>
+            {shipment.status === 'draft' && shipment.is_return === 0 ? (
+              <Link
+                to="/ship/new"
+                search={{ draft: shipment.id }}
+                className={buttonVariants()}
+              >
+                <ArrowRight className="size-4" />
+                Resume draft
+              </Link>
+            ) : null}
             {shipment.label_key ? (
               <a
                 href={`/api/labels/${shipment.id}`}

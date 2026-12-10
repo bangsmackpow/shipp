@@ -11,7 +11,7 @@ import {
   Search,
   X,
 } from 'lucide-react'
-import { createRates, buyShipment } from '~/api/shipments'
+import { createRates, buyShipment, getShipment } from '~/api/shipments'
 import { listLocations } from '~/api/locations'
 import { listPresets } from '~/api/packages'
 import { listContacts, type ContactRow } from '~/api/contacts'
@@ -26,7 +26,7 @@ import {
   PageHeader,
   Select,
 } from '~/components/ui'
-import { cn, money } from '~/lib/utils'
+import { cn, formatDate, money } from '~/lib/utils'
 
 type Rate = {
   id: string
@@ -74,25 +74,56 @@ function emptyContact(): NewContact {
 }
 
 export const Route = createFileRoute('/_app/ship/new')({
-  loader: async () => {
+  validateSearch: (search: Record<string, unknown>): { draft?: string } => {
+    const draft =
+      typeof search.draft === 'string' && search.draft ? search.draft : undefined
+    return draft ? { draft } : {}
+  },
+  loaderDeps: ({ search }) => ({ draft: search.draft }),
+  loader: async ({ deps }) => {
     const [locations, presets, contacts] = await Promise.all([
       listLocations(),
       listPresets(),
       listContacts({ data: { query: '', limit: 100 } }),
     ])
-    return { locations, presets, contacts }
+    let draft: Awaited<ReturnType<typeof getShipment>> | null = null
+    if (deps.draft) {
+      try {
+        const loaded = await getShipment({ data: { id: deps.draft } })
+        if (
+          loaded.shipment.status === 'draft' &&
+          loaded.shipment.is_return === 0
+        ) {
+          draft = loaded
+        }
+      } catch {
+        draft = null
+      }
+    }
+    return { locations, presets, contacts, draft }
   },
   component: NewShipmentPage,
 })
 
 function NewShipmentPage() {
-  const { locations, presets, contacts } = Route.useLoaderData()
+  const { locations, presets, contacts, draft } = Route.useLoaderData()
   const router = useRouter()
+
+  const draftShipment = draft?.shipment ?? null
+  const draftContact = draft?.contact ?? null
+  const availableContacts = React.useMemo(() => {
+    if (!draftContact) return contacts
+    return contacts.some((contact) => contact.id === draftContact.id)
+      ? contacts
+      : [draftContact, ...contacts]
+  }, [contacts, draftContact])
 
   const defaultLocation =
     locations.find((location) => location.is_default === 1) ?? locations[0]
 
-  const [locationId, setLocationId] = React.useState(defaultLocation?.id ?? '')
+  const [locationId, setLocationId] = React.useState(
+    draftShipment?.from_location_id ?? defaultLocation?.id ?? '',
+  )
 
   React.useEffect(() => {
     if (locationId && locations.some((location) => location.id === locationId)) {
@@ -103,56 +134,71 @@ function NewShipmentPage() {
     if (next) setLocationId(next.id)
   }, [locationId, locations])
   const [recipientMode, setRecipientMode] = React.useState<'existing' | 'new'>(
-    contacts.length ? 'existing' : 'new',
+    draftContact || availableContacts.length ? 'existing' : 'new',
   )
-  const [contactId, setContactId] = React.useState('')
-  const [contactQuery, setContactQuery] = React.useState('')
+  const [contactId, setContactId] = React.useState(
+    draftShipment?.contact_id ?? '',
+  )
+  const [contactQuery, setContactQuery] = React.useState(
+    draftContact?.name ?? '',
+  )
   const [contactOpen, setContactOpen] = React.useState(false)
   const [newContact, setNewContact] = React.useState<NewContact>(emptyContact)
 
-  const [presetId, setPresetId] = React.useState(presets[0]?.id ?? '')
+  const initialPackage = draft?.packages[0] ?? presets[0]
+  const [presetId, setPresetId] = React.useState(
+    draft?.packages[0]?.preset_id ?? presets[0]?.id ?? '',
+  )
   const [lengthIn, setLengthIn] = React.useState(
-    presets[0] ? String(presets[0].length_in) : '10',
+    initialPackage ? String(initialPackage.length_in) : '10',
   )
   const [widthIn, setWidthIn] = React.useState(
-    presets[0] ? String(presets[0].width_in) : '8',
+    initialPackage ? String(initialPackage.width_in) : '8',
   )
   const [heightIn, setHeightIn] = React.useState(
-    presets[0] ? String(presets[0].height_in) : '4',
+    initialPackage ? String(initialPackage.height_in) : '4',
   )
   const [weightOz, setWeightOz] = React.useState(
-    presets[0] ? String(presets[0].weight_oz) : '16',
+    initialPackage ? String(initialPackage.weight_oz) : '16',
   )
 
-  const [signatureRequired, setSignatureRequired] = React.useState(false)
-  const [insured, setInsured] = React.useState(false)
-  const [declaredValue, setDeclaredValue] = React.useState('')
-  const [contents, setContents] = React.useState('')
-  const [notes, setNotes] = React.useState('')
+  const [signatureRequired, setSignatureRequired] = React.useState(
+    draftShipment?.signature_required === 1,
+  )
+  const [insured, setInsured] = React.useState(draftShipment?.insured === 1)
+  const [declaredValue, setDeclaredValue] = React.useState(
+    draftShipment?.declared_value_cents
+      ? (draftShipment.declared_value_cents / 100).toFixed(2)
+      : '',
+  )
+  const [contents, setContents] = React.useState(draftShipment?.contents ?? '')
+  const [notes, setNotes] = React.useState(draftShipment?.notes ?? '')
 
   const [result, setResult] = React.useState<RateResult | null>(null)
   const [selectedRateId, setSelectedRateId] = React.useState('')
   const [confirmOpen, setConfirmOpen] = React.useState(false)
   const [labelFormat, setLabelFormat] = React.useState<'pdf_letter' | 'pdf_4x6'>(
-    'pdf_letter',
+    draftShipment?.label_format === 'pdf_4x6' ? 'pdf_4x6' : 'pdf_letter',
   )
   const [error, setError] = React.useState<string | null>(null)
   const [gettingRates, setGettingRates] = React.useState(false)
   const [buying, setBuying] = React.useState(false)
 
-  const selectedContact = contacts.find((contact) => contact.id === contactId)
+  const selectedContact = availableContacts.find(
+    (contact) => contact.id === contactId,
+  )
 
   const filteredContacts = React.useMemo(() => {
     const needle = contactQuery.trim().toLowerCase()
-    if (!needle) return contacts.slice(0, 8)
-    return contacts
+    if (!needle) return availableContacts.slice(0, 8)
+    return availableContacts
       .filter((contact) =>
         [contact.name, contact.company, contact.email, contact.city, contact.zip]
           .filter(Boolean)
           .some((value) => value!.toLowerCase().includes(needle)),
       )
       .slice(0, 8)
-  }, [contacts, contactQuery])
+  }, [availableContacts, contactQuery])
 
   const selectedRate = result?.rates.find((rate) => rate.id === selectedRateId)
   const cheapestRate = result?.rates[0]
@@ -243,6 +289,7 @@ function NewShipmentPage() {
     try {
       const response = (await createRates({
         data: {
+          draftId: draftShipment?.id,
           locationId,
           contactId: recipientMode === 'existing' ? contactId : undefined,
           contact:
@@ -351,6 +398,13 @@ function NewShipmentPage() {
         description="Pick the recipient and package, rate every carrier at once, then confirm the cheapest label."
       />
 
+      {draftShipment ? (
+        <Alert tone="info" className="mb-5">
+          Resuming draft from {formatDate(draftShipment.created_at)}. Get fresh
+          rates, then confirm the label.
+        </Alert>
+      ) : null}
+
       {error ? (
         <Alert tone="error" className="mb-5">
           {error}
@@ -407,7 +461,7 @@ function NewShipmentPage() {
                 <button
                   type="button"
                   onClick={() => setRecipientMode('existing')}
-                  disabled={!contacts.length}
+                  disabled={!availableContacts.length}
                   className={cn(
                     'rounded-md px-2.5 py-1 text-[12px] font-medium transition-colors',
                     recipientMode === 'existing'

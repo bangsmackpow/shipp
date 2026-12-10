@@ -250,6 +250,7 @@ export const getShipment = createServerFn({ method: 'GET' })
 export const createRates = createServerFn({ method: 'POST' })
   .validator(
     z.object({
+      draftId: z.string().min(1).optional(),
       locationId: z.string().min(1),
       contactId: z.string().optional(),
       contact: addressSchema.optional(),
@@ -324,35 +325,77 @@ export const createRates = createServerFn({ method: 'POST' })
       throw new Error('No rates were returned for this shipment. Check the address and package details.')
     }
 
-    const shipmentId = crypto.randomUUID()
     const now = nowIso()
-    const tokenHash = await publicTokenHash(shipmentId)
     const labelFormat = settings.default_label_format === 'pdf_4x6' ? 'pdf_4x6' : 'pdf_letter'
+    const draftId = data.draftId
+    const shipmentId = draftId ?? crypto.randomUUID()
 
-    await run(
-      `INSERT INTO shipments (id, public_token_hash, status, mode, created_by, from_location_id, contact_id,
+    if (draftId) {
+      const draft = await first<{
+        status: string
+        mode: string
+        is_return: number
+      }>(
+        `SELECT status, mode, is_return FROM shipments WHERE id = ?`,
+        draftId,
+      )
+      if (!draft) throw new Error('Draft not found.')
+      if (
+        draft.status !== 'draft' ||
+        draft.mode !== 'label' ||
+        draft.is_return === 1
+      ) {
+        throw new Error('This shipment is no longer an editable draft.')
+      }
+      await run(
+        `UPDATE shipments SET from_location_id = ?, contact_id = ?, address_snapshot = ?,
+            shippo_shipment_id = ?, signature_required = ?, insured = ?, declared_value_cents = ?,
+            contents = ?, notes = ?, label_format = ?, updated_at = ?
+          WHERE id = ?`,
+        location.id,
+        contact.id,
+        JSON.stringify({
+          from: locationAddress(location),
+          to: addressFromRow(contact),
+        }),
+        quote.shippoShipmentId,
+        data.signatureRequired ? 1 : 0,
+        data.insured ? 1 : 0,
+        data.declaredValueCents ?? null,
+        data.contents ?? null,
+        data.notes ?? null,
+        labelFormat,
+        now,
+        draftId,
+      )
+      await run(`DELETE FROM shipment_packages WHERE shipment_id = ?`, draftId)
+    } else {
+      const tokenHash = await publicTokenHash(shipmentId)
+      await run(
+        `INSERT INTO shipments (id, public_token_hash, status, mode, created_by, from_location_id, contact_id,
           address_snapshot, shippo_shipment_id, signature_required, insured, declared_value_cents, contents, notes,
           label_format, created_at, updated_at)
        VALUES (?, ?, 'draft', 'label', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      shipmentId,
-      tokenHash,
-      user.id,
-      location.id,
-      contact.id,
-      JSON.stringify({
-        from: locationAddress(location),
-        to: addressFromRow(contact),
-      }),
-      quote.shippoShipmentId,
-      data.signatureRequired ? 1 : 0,
-      data.insured ? 1 : 0,
-      data.declaredValueCents ?? null,
-      data.contents ?? null,
-      data.notes ?? null,
-      labelFormat,
-      now,
-      now,
-    )
+        shipmentId,
+        tokenHash,
+        user.id,
+        location.id,
+        contact.id,
+        JSON.stringify({
+          from: locationAddress(location),
+          to: addressFromRow(contact),
+        }),
+        quote.shippoShipmentId,
+        data.signatureRequired ? 1 : 0,
+        data.insured ? 1 : 0,
+        data.declaredValueCents ?? null,
+        data.contents ?? null,
+        data.notes ?? null,
+        labelFormat,
+        now,
+        now,
+      )
+    }
 
     await run(
       `INSERT INTO shipment_packages (id, shipment_id, preset_id, length_in, width_in, height_in, weight_oz, created_at)
@@ -377,6 +420,7 @@ export const createRates = createServerFn({ method: 'POST' })
     await audit(user.id, 'shipment.rated', 'shipment', shipmentId, {
       rates: quote.rates.length,
       mock: quote.mock,
+      resumed: Boolean(draftId),
     })
 
     return {

@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { createFileRoute, Link, useRouter } from '@tanstack/react-router'
-import { Printer, Search, Waypoints } from 'lucide-react'
+import { ArrowRight, Printer, Search, Waypoints } from 'lucide-react'
 import { batchPrint, listShipments, type ShipmentListRow } from '~/api/shipments'
 import { StatusBadge } from '~/components/shipment-bits'
 import {
@@ -285,7 +285,19 @@ function ShipmentRow({
         {formatDay(shipment.purchased_at ?? shipment.created_at)}
       </td>
       <td className="px-4 py-3.5 text-right text-[12.5px] tabular text-slate-700">
-        {money(shipment.amount_cents, shipment.currency)}
+        {shipment.status === 'draft' && !shipment.is_return ? (
+          <Link
+            to="/ship/new"
+            search={{ draft: shipment.id }}
+            onClick={(event) => event.stopPropagation()}
+            className="inline-flex items-center gap-1 font-medium text-teal-700 hover:underline"
+          >
+            Resume
+            <ArrowRight className="size-3.5" />
+          </Link>
+        ) : (
+          money(shipment.amount_cents, shipment.currency)
+        )}
       </td>
     </tr>
   )
