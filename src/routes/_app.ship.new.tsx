@@ -93,6 +93,15 @@ function NewShipmentPage() {
     locations.find((location) => location.is_default === 1) ?? locations[0]
 
   const [locationId, setLocationId] = React.useState(defaultLocation?.id ?? '')
+
+  React.useEffect(() => {
+    if (locationId && locations.some((location) => location.id === locationId)) {
+      return
+    }
+    const next =
+      locations.find((location) => location.is_default === 1) ?? locations[0]
+    if (next) setLocationId(next.id)
+  }, [locationId, locations])
   const [recipientMode, setRecipientMode] = React.useState<'existing' | 'new'>(
     contacts.length ? 'existing' : 'new',
   )
@@ -365,6 +374,9 @@ function NewShipmentPage() {
                     value={locationId}
                     onChange={(event) => setLocationId(event.target.value)}
                   >
+                    <option value="" disabled>
+                      Select a location…
+                    </option>
                     {locations.map((location) => (
                       <option key={location.id} value={location.id}>
                         {location.name} — {location.city}, {location.state}

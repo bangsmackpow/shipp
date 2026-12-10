@@ -17,7 +17,8 @@ export default defineConfig((ctx) => ({
           (ctx.mode === 'production' ? productionUrl : 'http://localhost:3000'),
       ),
       EMAIL_FROM: bindings.text(
-        process.env.SHIPP_EMAIL_FROM ?? 'Shipp <ship@example.com>',
+        process.env.SHIPP_EMAIL_FROM ??
+          'Shipp <shipp@shipping.builtnetworks.com>',
       ),
       MAIL_MODE: bindings.text(process.env.SHIPP_MAIL_MODE ?? 'log'),
       TIMEZONE: bindings.text('America/Chicago'),
@@ -29,7 +30,7 @@ export default defineConfig((ctx) => ({
         name: 'shipp-db',
       }),
       LABELS: bindings.r2({ name: 'shipp-labels' }),
-      CACHE: bindings.kv(),
+      CACHE: bindings.kv({ id: 'f905588e596a4fb1a014d43f96ef6742' }),
       EMAIL_QUEUE: bindings.queue({ name: 'shipp-emails' }),
       EMAIL: bindings.sendEmail({}),
 
